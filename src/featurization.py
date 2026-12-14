@@ -1,9 +1,9 @@
-"""Exact standalone peptide, antibiotic, and species featurization from benchmark_inputs.csv.
+"""Standalone peptide, antibiotic, and species featurization from benchmark_inputs.csv.
 
-Reproduces the manuscript's 1,047 common background/drug columns (block B) plus
-48 peptide columns (17 structured JSON chemical modification descriptors + 31
-sequence physicochemical and amino-acid composition descriptors), matching
-`data/processed/final_feature_schema.json` and the fold-safe tree preprocessor.
+Builds the manuscript's 1,047 common background/drug features plus 48 peptide
+features (17 structured chemical-modification descriptors and 31 unmodified-
+sequence physicochemical and amino-acid composition descriptors) for the
+fold-safe tree preprocessor.
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ BACTERIA_COLUMNS = (
     "bacteria_genus",
 )
 
-# Exact categorical columns in white["B"] + desc (13 columns)
+# Categorical background and modification features (13 columns)
 CATEGORICAL_COLUMNS = (
     "drug_id",
     "species_id",
@@ -317,7 +317,7 @@ def compute_drug_and_bacteria_features(df: pd.DataFrame, radius: int = 2, n_bits
         },
         index=df.index,
     )
-    # Exact white["B"] order: 6 meta + 1024 morgan + 12 desc + 5 bacteria = 1047 columns
+    # Background feature order: 6 meta + 1024 morgan + 12 desc + 5 bacteria = 1047 columns
     return pd.concat(
         [
             meta_b,

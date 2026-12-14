@@ -4,7 +4,7 @@ A benchmark for antimicrobial peptide–antibiotic synergy prediction with withi
 
 ## Quick Start
 
-Run both commands from this directory:
+Run these commands from this directory:
 
 ```text
 python -I -B reproduce_results.py
@@ -88,31 +88,31 @@ and the original integer-draw streams (joint: seed `20261124`; family80:
 model contrast under joint isolation, not the Table 2 `J`-minus-`F`
 protocol contrast.
 
-## Claim-to-evidence map
+## Reproducing Manuscript Results
 
-Use the full command above for all claims in this table.
+Use the full commands above to verify the reported metrics in this table.
 
-| Manuscript claim | Inputs under `data/` | JSON output and level of verification |
+| Manuscript result | Inputs under `data/` | JSON output and level of verification |
 | --- | --- | --- |
-| Abstract: 2,718 curated records; 1,902 development; 1,756 mapped | `partition_counts.csv`, `records.csv` | `benchmark`, `panel`. Archived partition counts for the first two; direct row count for the mapped panel. |
-| Abstract: B7 AP 57.34%, local AUROC 0.5000; LightGBM AP 57.33% | `records.csv`, `predictions.csv` | `analysis_A_ap.all.*.J_ap`, `joint_local_auroc`. Recomputed from row-level frozen predictions. |
-| Abstract: LightGBM vs B7 AP difference -0.01 pp, 95% CI [-7.60, +7.72] | `scalar_oof.npz` | `scalar_bootstrap.balanced_joint_lightgbm_vs_b7_ap`. Point contrast and paired interval recomputed from frozen row-level predictions. |
-| Abstract: 836/1,756 (47.6%) share a candidate PMID | `candidate_source_folds.csv` | `provenance.original_family_split`. Cross-fold overlap counted from the frozen mapping, not a remapping of sources. |
-| Abstract: 42 confirmed, 0 citation-only, 8 indeterminate among 50 pairs; 12 confirmed reports | `primary_report_pairs.csv` | `provenance`. Tallies archived decisions, not independent inspection of the full texts. |
-| Abstract and Table S2: joint local AUROC 0.5310 to 0.5682 and 0.5421 to 0.5686; 0 of 12 adjusted intervals exclude zero | `scalar_oof.npz` | `scalar_bootstrap.external_mic_comparisons` and `adjusted_intervals_excluding_zero`; intervals are recomputed from frozen row-level predictions without rerunning MIC model inference. |
+| Abstract & §2.1: 2,718 curated records; 1,902 development; 1,756 mapped | `partition_counts.csv`, `records.csv` | `benchmark`, `panel`. Archived partition counts for the first two; direct row count for the mapped panel. |
+| Abstract & Table 4: BG-Prior (`B7`) AP 57.34%, local AUROC 0.5000; LightGBM AP 57.33% | `records.csv`, `predictions.csv` | `analysis_A_ap.all.*.J_ap`, `joint_local_auroc`. Recomputed from fixed row-level predictions. |
+| §3.1 & Table 4: LightGBM vs BG-Prior (`B7`) AP difference -0.01 pp, 95% CI [-7.60, +7.72] | `scalar_oof.npz` | `scalar_bootstrap.balanced_joint_lightgbm_vs_b7_ap`. Point contrast and paired interval recomputed from fixed row-level predictions. |
+| Abstract & §3.2: 836/1,756 (47.6%) share a candidate PMID | `candidate_source_folds.csv` | `provenance.original_family_split`. Cross-fold overlap counted from the fixed mapping, not a remapping of sources. |
+| Abstract & §3.2: 42 confirmed, 0 citation-only, 8 indeterminate among 50 pairs; 12 studies | `primary_report_pairs.csv` | `provenance`. Tallies archived decisions, not independent inspection of the full texts. |
+| Table 4 & Table S2: joint local AUROC 0.5310 to 0.5682 and 0.5421 to 0.5686; 0 of 12 adjusted intervals exclude zero | `scalar_oof.npz` | `scalar_bootstrap.external_mic_comparisons` and `adjusted_intervals_excluding_zero`; intervals are recomputed from fixed row-level predictions without rerunning MIC model inference. |
 | Table 2: matched LightGBM `J` minus `F` AP -9.44 pp, 95% CI [-12.96, -4.39]; local AUROC change -4.11 pp, 95% CI [-11.17, +0.36] | `records.csv`, `predictions.csv` | `analysis_A_ap.seen_seen`, `analysis_A_bootstrap.intervals.seen_seen`, `analysis_A_local_coverage.seen_seen`. Point estimates, paired resampling and coverage from fixed row-level predictions. |
-| Table S3: sizes of eligible candidate sets under joint isolation | `records.csv`, `predictions.csv` (J arm) | `table_s3_candidate_set_sizes`. Counts, quartiles and two-peptide shares computed from locked folds and coded triplets. |
+| Table S3: sizes of eligible candidate sets under joint isolation | `records.csv`, `predictions.csv` (J arm) | `table_s3_candidate_set_sizes`. Counts, quartiles and two-peptide shares computed from fixed folds and coded triplets. |
 
-## Standalone Reference Pipeline (`src/`)
+## Reference Implementation (`src/`)
 
-In addition to exact frozen-prediction replay (`reproduce_results.py`), `src/` provides a clean, standalone implementation for end-to-end training and auditing on the locked joint-isolation panel (`data/benchmark_inputs.csv` + `data/folds.csv`):
+In addition to fixed-prediction replay (`reproduce_results.py`), `src/` provides a standalone implementation for end-to-end training and auditing on the joint-isolation panel (`data/benchmark_inputs.csv` + `data/folds.csv`):
 
-- `src/b7_prior.py`: Exact deterministic BG-Prior (`B7`) implementation (reproduces archived fold-fitted BG-Prior scores to machine precision).
+- `src/b7_prior.py`: Deterministic BG-Prior (`B7`) implementation (reproduces archived fold-fitted BG-Prior scores to machine precision).
 - `src/splitting.py`: Connected-component joint family--PMID grouping and fold-isolation verification (`python -m src.splitting --verify`).
-- `src/featurization.py`: Exact 1,095-column featurizer matching the manuscript's locked tree pipeline: 1,047 drug/species columns (block B, including RDKit Morgan fingerprints and 12 descriptors with native missingness) plus 48 peptide columns (17 structured JSON chemical-modification descriptors + 31 Biopython physicochemical and AA-composition descriptors).
-- `src/train_evaluate.py`: End-to-end training and out-of-fold evaluation for BG-Prior, LightGBM, and XGBoost on the locked `J` or `F` folds using group-isolated inner-fold BG-Prior offsets (reproduces archived LightGBM `J / repeat=42 / seed=42` predictions to machine precision under the pinned dependency versions in `requirements.txt`).
+- `src/featurization.py`: 1,095-feature featurizer matching the manuscript's tree pipeline: 1,047 drug/species features (RDKit Morgan fingerprints, 12 descriptors with native missingness, and metadata) plus 48 peptide features (17 structured chemical-modification descriptors + 31 Biopython physicochemical and AA-composition descriptors).
+- `src/train_evaluate.py`: End-to-end training and out-of-fold evaluation for BG-Prior, LightGBM, and XGBoost on the `J` or `F` folds using group-isolated inner-fold BG-Prior offsets (reproduces archived LightGBM `J / repeat=42 / seed=42` predictions under the dependency versions in `requirements.txt`).
 
-## Reproducibility Scope & Data Licensing
+## Reproducibility and Limitations
 
 | Layer | Status in this package | Entry point / files |
 | --- | --- | --- |

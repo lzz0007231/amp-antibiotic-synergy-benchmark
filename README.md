@@ -1,5 +1,7 @@
 # AMP–Antibiotic Synergy Benchmark
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25175111.svg)](https://doi.org/10.5281/zenodo.25175111)
+
 A benchmark for antimicrobial peptide–antibiotic synergy prediction with within-background ranking evaluation and primary-study overlap auditing.
 
 ## Quick Start

@@ -6,18 +6,25 @@ A benchmark for antimicrobial peptide–antibiotic synergy prediction with withi
 
 ## Quick Start
 
-Run these commands from this directory:
+Run these commands from the repository root.
 
 ```text
 python -I -B reproduce_results.py
 python -I -B replay_table_s5.py
+python -I -B replay_ap_sensitivity.py
+python -I -B replay_table_s8.py
 python audit_predictions.py data/predictions.csv --arm J --model-seed 42
 ```
 
-The full run uses Python 3.13.5 and NumPy 2.4.4. Use `--point-only` for
-prediction-based point estimates and source counts with the Python standard
-library alone; this option skips bootstrap calculations. The script
-reads only `data/` and outputs JSON to stdout.
+The four replay commands read the bundled `data/` files and print JSON to
+standard output. Each accepts `--point-only` to skip bootstrap intervals.
+The full replay uses Python 3.13.5 and NumPy 2.4.4. Only
+`reproduce_results.py --point-only` can run with the standard library alone.
+
+The [Zenodo v1.0.0 archive](https://doi.org/10.5281/zenodo.25175111) contains
+the fixed predictions used throughout. The GitHub `main` branch adds
+`replay_ap_sensitivity.py` and `replay_table_s8.py` for Tables S4, S7 and S8.
+These scripts use the unchanged v1.0.0 inputs without refitting models.
 
 Table S3 can also be replayed with `python -I -B reproduce_results.py --point-only`.
 The `table_s3_candidate_set_sizes` output uses the same eligible fold-specific
@@ -72,7 +79,7 @@ repeat-level background counts and record coverage.
 | `candidate_source_folds.csv` | Mapped candidate PMIDs (pipe-separated) and original family-only held-out fold for the development panel. This original split is distinct from the repeated `F` protocol in Table 2. |
 | `primary_report_pairs.csv` | The 50 sampled cross-fold pairs (fixed seed `20261126`, NumPy `default_rng`, ordered by `sample_id`, fold allocation 9/9/6/10/16 across folds 0--4) and their recorded adjudications, with the archived table/figure locators where available. |
 | `partition_counts.csv` | Row counts grouped from the fixed family80 partition file. Contains counts only, not archived record IDs or labels. |
-| `scalar_oof.npz` | Coded record keys, labels, entity keys, groups, fold IDs and fixed baseline/tree scores for Table 4 and Table S2. |
+| `scalar_oof.npz` | Coded record keys, labels, entity keys, groups, fold IDs and fixed baseline/tree scores for Tables 4, S2 and S8. |
 | `table_s5_controls_oof.npz` | Fixed out-of-fold predictions on the 1,756-record joint-isolation (`J`) splits for all five post-hoc LightGBM controls in Table S5 (replayed via `replay_table_s5.py`). |
 | `metric_draws_balanced_dual_20000.npz` | Optional 20,000-draw whole-component vector cache for figure rendering (reproducible via `reproduce_results.py --export-joint-draws`; not required for default replay). |
 
@@ -104,6 +111,28 @@ Use the full commands above to verify the reported metrics in this table.
 | Table 4 & Table S2: joint local AUROC 0.5310 to 0.5682 and 0.5421 to 0.5686; 0 of 12 adjusted intervals exclude zero | `scalar_oof.npz` | `scalar_bootstrap.external_mic_comparisons` and `adjusted_intervals_excluding_zero`; intervals are recomputed from fixed row-level predictions without rerunning MIC model inference. |
 | Table 2: matched LightGBM `J` minus `F` AP -9.44 pp, 95% CI [-12.96, -4.39]; local AUROC change -4.11 pp, 95% CI [-11.17, +0.36] | `records.csv`, `predictions.csv` | `analysis_A_ap.seen_seen`, `analysis_A_bootstrap.intervals.seen_seen`, `analysis_A_local_coverage.seen_seen`. Point estimates, paired resampling and coverage from fixed row-level predictions. |
 | Table S3: sizes of eligible candidate sets under joint isolation | `records.csv`, `predictions.csv` (J arm) | `table_s3_candidate_set_sizes`. Counts, quartiles and two-peptide shares computed from fixed folds and coded triplets. |
+| Table S4: FICI threshold and endpoint sensitivity | `records.csv`, `predictions.csv`, `curated_corpus_provenance.csv` | `reproduce_results.py` reports `table_s4_fici_sensitivity`. |
+| Table S4: positive rates, mean fold AP, differences in pooled AP changes and zero training support under both protocols | `records.csv`, `predictions.csv` | `replay_ap_sensitivity.py` reports `table_s4_protocols` for the full, matched and zero-support panels. |
+| Table S7: matched AP after omitting each joint component | `records.csv`, `predictions.csv` | `replay_ap_sensitivity.py` reports `table_s7` with all 96 omissions, the range across 88 contributing components and the ID of the largest component. |
+| Table S8: positive-negative pairs and four AUROC estimates on the same eligible records | `scalar_oof.npz` | `replay_table_s8.py` reports `table_s8_pairs` by repeat and `table_s8_auroc` by model. |
+
+For Tables S4 and S7, changes are joint minus family-only AP in percentage
+points (`delta_pp`). `LightGBM_minus_B7` subtracts the BG-Prior change from
+the LightGBM change before rounding. The S4 comparison uses 20,000 shared
+whole-component draws for the full and matched panels (`--draws`) and 2,000
+for the zero-support panel (`--zero-draws`), with seed `20261127`. S7 removes
+records from the evaluation set only. Its ranges describe variation across
+omissions.
+
+For Table S8, `pooled` includes all eligible positive-negative pairs,
+`within_fold` requires a shared test fold, and `local_pair` also requires
+the same antibiotic and species. `local_macro` weights eligible fold-specific
+backgrounds equally. The nominal 95% intervals for `pooled_minus_pair_pp`
+use 20,000 shared whole-component draws (seed `20261124`). Each draw
+retains only strata with both classes for all four estimates. Intervals
+are reported for BG-Prior (`b7`), LightGBM (`lgb_base`) and XGBoost
+(`xgb_base`). The `lgb_two` and `xgb_two` rows give point estimates for
+the models with two predicted MIC summaries.
 
 ## Reference Implementation (`src/`)
 
@@ -118,7 +147,9 @@ In addition to fixed-prediction replay (`reproduce_results.py`), `src/` provides
 
 | Layer | Status in this package | Entry point / files |
 | --- | --- | --- |
-| Primary joint-panel metrics, paired 20,000-draw CIs, Tables 2, 4, S2, S3, and S4 | Exact fixed-prediction replay via single CLI command | `python -I -B reproduce_results.py` |
+| Primary joint-panel metrics, paired 20,000-draw CIs, Tables 2, 4, S2, S3 candidate sets and S4 label/endpoint sensitivity | Fixed-prediction replay | `python -I -B reproduce_results.py` |
+| Table S4 protocol comparisons and Table S7 component omissions | Fixed-prediction replay | `python -I -B replay_ap_sensitivity.py` |
+| Table S8 pair counts, AUROCs and paired intervals | Fixed-prediction replay | `python -I -B replay_table_s8.py` |
 | Table S5 post-hoc LightGBM controls (no-offset, initial, LambdaRank, ESM-2 PCA-16 / direct) | Exact fixed-prediction replay via single CLI command | `python -I -B replay_table_s5.py`, `data/table_s5_controls_oof.npz` |
 | Fig. S1 leave-one-unit-out sensitivity & Table S3 mixed-strata decomposition | Directly computable from bundled fixed predictions & provenance inputs (no separate CLI subcommand) | `data/scalar_oof.npz`, `data/predictions.csv`, `data/candidate_source_folds.csv` |
 | BG-Prior (`B7`), 96-component isolation check, and exact LightGBM/XGBoost training on `J`/`F` folds | End-to-end executable from curated inputs | `src/`, `data/benchmark_inputs.csv`, `data/folds.csv`, `audit_predictions.py` |
